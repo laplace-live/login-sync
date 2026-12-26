@@ -42,7 +42,7 @@ await client.remove(credentials);
 | Option    | Default                         | Purpose                                                                     |
 | --------- | ------------------------------- | --------------------------------------------------------------------------- |
 | `baseURL` | `https://login-sync.laplace.cn` | The server as an absolute URL, optionally with a path prefix                |
-| `authKey` |                                 | The key a server in private mode requires for reads                         |
+| `authKey` |                                 | The key a server in private mode requires for `pull` and `remove`           |
 | `headers` |                                 | Sent with every request, e.g. a token for a firewall in front of the server |
 | `fetch`   | the global `fetch`              | Wraps or replaces it, e.g. to cache responses. It's called without a `this` |
 
