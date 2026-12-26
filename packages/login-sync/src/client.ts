@@ -10,7 +10,7 @@ import { decrypt, encrypt } from './protocol.js'
 export interface LoginSyncClientOptions {
   /** The sync server, optionally with a path prefix. Defaults to `https://login-sync.laplace.cn` */
   baseURL?: string
-  /** The key a server in private mode requires for reads: its `LAPLACE_LOGIN_SYNC_AUTH_KEY` */
+  /** The key a server in private mode requires for `pull` and `remove`: its `LAPLACE_LOGIN_SYNC_AUTH_KEY` */
   authKey?: string
   /** Sent with every request, e.g. a token for a firewall in front of the server */
   headers?: HeadersInit
@@ -82,15 +82,8 @@ export class LoginSyncClient {
     if (reply.status === 200 && isRecord(reply.body) && typeof reply.body.encrypted === 'string') {
       return decrypt(reply.body.encrypted, credentials)
     }
-    // The server answers 403 both to a missing or wrong key and for a missing blob; only the message tells them apart
-    const message = isRecord(reply.body) ? reply.body.message : undefined
-    if (reply.status === 403 && message === 'Unauthorized') {
-      throw new LoginSyncError(
-        'unauthorized',
-        this.#authKey ? 'the server rejected the auth key' : 'the server requires an auth key'
-      )
-    }
-    if (reply.status === 403 && message === 'Invalid credentials') {
+    this.#assertAuthorized(reply)
+    if (reply.status === 403 && isRecord(reply.body) && reply.body.message === 'Invalid credentials') {
       throw new LoginSyncError('not_found', 'the server has no blob for this uuid')
     }
     throw serverError('the server returned no blob', reply)
@@ -124,24 +117,33 @@ export class LoginSyncClient {
    */
   async remove(credentials: Credentials, options?: RequestOptions): Promise<void> {
     assertCredentials(credentials)
+    const form = new URLSearchParams({ uuid: credentials.uuid, token: credentials.password })
+    if (this.#authKey) form.set('auth', this.#authKey)
     const reply = await this.#send(
       '/remove',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ uuid: credentials.uuid, token: credentials.password }),
-      },
+      { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form },
       options
     )
     const code = isRecord(reply.body) ? reply.body.code : undefined
     if (code === 200) return
-    // Both refusals carry `code: 403`, but only a missing blob sets the HTTP status too; a wrong password answers 200
+    this.#assertAuthorized(reply)
+    // The other refusals carry `code: 403`, but only a missing blob sets the HTTP status; a wrong password answers 200
     if (code === 403) {
       throw reply.status === 403
         ? new LoginSyncError('not_found', 'the server has no blob for this uuid')
         : new LoginSyncError('bad_credentials', 'the server could not open the blob with this password')
     }
     throw serverError('the server did not delete the blob', reply)
+  }
+
+  // The server answers 403 both to a missing or wrong key and for a missing blob; only the message tells them apart
+  #assertAuthorized({ status, body }: Reply): void {
+    if (status === 403 && isRecord(body) && body.message === 'Unauthorized') {
+      throw new LoginSyncError(
+        'unauthorized',
+        this.#authKey ? 'the server rejected the auth key' : 'the server requires an auth key'
+      )
+    }
   }
 
   async #send(path: string, request: Outgoing, options: RequestOptions | undefined): Promise<Reply> {

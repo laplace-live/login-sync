@@ -153,8 +153,8 @@ describe('pull', () => {
 })
 
 describe('remove', () => {
-  test('posts the uuid and password as a form', async () => {
-    const { client, requests } = withServer(() => Response.json({ code: 200, message: 'Done' }))
+  test.each([undefined, 'private-key'])('posts its fields as a form, never in the URL (authKey %p)', async authKey => {
+    const { client, requests } = withServer(() => Response.json({ code: 200, message: 'Done' }), { authKey })
     await client.remove(credentials)
 
     const [request] = requests
@@ -163,9 +163,11 @@ describe('remove', () => {
     const form = await request?.formData()
     expect(form?.get('uuid')).toBe(credentials.uuid)
     expect(form?.get('token')).toBe(credentials.password)
+    expect(form?.get('auth')).toBe(authKey ?? null)
   })
 
   test.each([
+    ['a missing or wrong auth key', 403, { code: 401, message: 'Unauthorized' }, 'unauthorized'],
     ['a wrong password', 200, { code: 403, message: 'Invalid credentials' }, 'bad_credentials'],
     ['a missing blob', 403, { code: 403, message: 'Invalid credentials' }, 'not_found'],
     ['a failed delete', 200, { code: 500, message: 'Error removing credentials' }, 'server_error'],

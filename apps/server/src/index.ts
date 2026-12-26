@@ -18,7 +18,7 @@ interface CookieRequestBody {
 const port = process.env.PORT ? parseInt(process.env.PORT, 10) : 8088
 
 /**
- * The key the `/get` routes check reads against, or `undefined` when the server is public.
+ * The key a caller needs to read or delete a blob, or `undefined` when the server is public.
  *
  * `LAPLACE_LOGIN_SYNC_AUTH_MODE` is checked for presence, not truthiness, so `=false` still enables private mode. The
  * key is then mandatory, and this throws rather than returning `undefined`: the checks below skip a key that isn't set,
@@ -42,6 +42,10 @@ function readAuthKey(): string | undefined {
 }
 
 const authKey = readAuthKey()
+
+function isAuthorized(auth: string | undefined): boolean {
+  return authKey === undefined || (auth !== undefined && timingSafeEqual(authKey, auth))
+}
 
 // this code is inside ./src, so we need to go one level up to access the data folder. The tests point the variable at
 // a temporary directory, because they write and delete blobs
@@ -137,12 +141,21 @@ app.post('/update', limiter, async c => {
 const removeSchema = z.object({
   uuid: z.string(),
   token: z.string(),
+  auth: zStringNotEmpty().optional(),
 })
 
 app.post('/remove', passwordLimiter, zValidator('form', removeSchema), async c => {
   const body = c.req.valid('form')
   const uuid = body.uuid
   const token = body.token
+
+  // Deleting takes the password anyway, but the answers below tell a missing blob from a stored one, and private mode
+  // keeps that from anyone without the key
+  if (!isAuthorized(body.auth)) {
+    // Not the `code: 403` that `/get` answers: SDK 1.2.1 and earlier don't send the key, and on this route they read
+    // that code as `not_found`, so their callers would take a refused delete for a finished one
+    return c.json({ code: 401, message: 'Unauthorized' }, 403)
+  }
 
   if (!isValidUuid(uuid)) {
     return c.json({ code: 400, message: 'Invalid data format' }, 400)
@@ -198,9 +211,8 @@ app.get(
   async c => {
     const query = c.req.valid('query')
     const uuid = c.req.param('uuid')
-    const authToken = query.auth
 
-    if (authKey !== undefined && (!authToken || !timingSafeEqual(authKey, authToken))) {
+    if (!isAuthorized(query.auth)) {
       return c.json({ code: 403, message: 'Unauthorized' }, 403)
     }
 
@@ -234,7 +246,9 @@ app.post(
   validator('json', (value, c) => {
     const parsed = z
       .object({
-        password: zStringNotEmpty().optional(),
+        // Not `zStringNotEmpty`, which trims: a password counts exactly as given (PROTOCOL.md), so it may start or end
+        // with whitespace
+        password: z.string().min(1).optional(),
         auth: zStringNotEmpty().optional(),
       })
       .safeParse(value)
@@ -247,9 +261,8 @@ app.post(
   async c => {
     const form = c.req.valid('json')
     const uuid = c.req.param('uuid')
-    const authToken = form.auth
 
-    if (authKey !== undefined && (!authToken || !timingSafeEqual(authKey, authToken))) {
+    if (!isAuthorized(form.auth)) {
       return c.json({ code: 403, message: 'Unauthorized' }, 403)
     }
 
