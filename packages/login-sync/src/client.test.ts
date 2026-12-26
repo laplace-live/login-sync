@@ -167,7 +167,7 @@ describe('remove', () => {
   })
 
   test.each([
-    ['a missing or wrong auth key', 403, { code: 403, message: 'Unauthorized' }, 'unauthorized'],
+    ['a missing or wrong auth key', 403, { code: 401, message: 'Unauthorized' }, 'unauthorized'],
     ['a wrong password', 200, { code: 403, message: 'Invalid credentials' }, 'bad_credentials'],
     ['a missing blob', 403, { code: 403, message: 'Invalid credentials' }, 'not_found'],
     ['a failed delete', 200, { code: 500, message: 'Error removing credentials' }, 'server_error'],

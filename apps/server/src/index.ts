@@ -152,7 +152,9 @@ app.post('/remove', passwordLimiter, zValidator('form', removeSchema), async c =
   // Deleting takes the password anyway, but the answers below tell a missing blob from a stored one, and private mode
   // keeps that from anyone without the key
   if (!isAuthorized(body.auth)) {
-    return c.json({ code: 403, message: 'Unauthorized' }, 403)
+    // Not the `code: 403` that `/get` answers: SDK 1.2.1 and earlier don't send the key, and on this route they read
+    // that code as `not_found`, so their callers would take a refused delete for a finished one
+    return c.json({ code: 401, message: 'Unauthorized' }, 403)
   }
 
   if (!isValidUuid(uuid)) {

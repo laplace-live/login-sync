@@ -134,7 +134,8 @@ describe('private mode', () => {
       for (const [path, init] of attempts) {
         const res = await server.fetch(new Request(`http://localhost${path}`, init))
         expect(res.status).toBe(403)
-        expect(await res.json()).toEqual({ code: 403, message: 'Unauthorized' })
+        // SDK 1.2.1 and earlier read a `code: 403` from `/remove` as `not_found`, though the blob is still there
+        expect(await res.json()).toEqual({ code: path === '/remove' ? 401 : 403, message: 'Unauthorized' })
       }
     }
     expect(await Bun.file(`${dataDir}/${credentials.uuid}.json`).exists()).toBe(true)
