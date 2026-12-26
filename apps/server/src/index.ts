@@ -244,7 +244,9 @@ app.post(
   validator('json', (value, c) => {
     const parsed = z
       .object({
-        password: zStringNotEmpty().optional(),
+        // Not `zStringNotEmpty`, which trims: a password counts exactly as given (PROTOCOL.md), so it may start or end
+        // with whitespace
+        password: z.string().min(1).optional(),
         auth: zStringNotEmpty().optional(),
       })
       .safeParse(value)

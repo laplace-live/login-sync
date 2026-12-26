@@ -243,4 +243,18 @@ describe('password routes', () => {
     await expect(client.pull(credentials)).rejects.toHaveProperty('code', 'not_found')
     await expect(client.remove(credentials)).rejects.toHaveProperty('code', 'not_found')
   })
+
+  test.each(versions)('v%d: whitespace around a password is part of it', async version => {
+    const credentials = { uuid: `test${crypto.randomUUID().replaceAll('-', '')}`, password: ` ${password} ` }
+    written.push(credentials.uuid)
+    await client.push(payload, credentials, { version })
+
+    const read = await readWithPassword(credentials.uuid, credentials.password)
+    expect(read.status).toBe(200)
+    expect(await read.json()).toEqual(payload)
+    expect((await readWithPassword(credentials.uuid, password)).status).toBe(403)
+
+    expect(await (await remove(credentials.uuid, password)).json()).toMatchObject({ code: 403 })
+    expect(await (await remove(credentials.uuid, credentials.password)).json()).toMatchObject({ code: 200 })
+  })
 })
