@@ -1,5 +1,11 @@
 # @laplace.live/login-sync
 
+## 1.3.0
+
+### Minor Changes
+
+- 46dabc6: send the client's `authKey` with `remove`, which a sync server in private mode now requires, and report a missing or wrong key there as `unauthorized`
+
 ## 1.2.1
 
 ### Patch Changes

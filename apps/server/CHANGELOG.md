@@ -1,5 +1,15 @@
 # laplace-login-sync-server
 
+## 1.3.0
+
+### Minor Changes
+
+- 46dabc6: require the auth key on `/remove` in private mode, as the form field `auth`. The route used to skip it because deleting already takes the password, but its answers told a missing blob from a stored one, so anyone who knew a uuid could check whether a private server held its blob. Without the right key it now answers 403 `Unauthorized` whatever is stored, and a token's owner needs the key to delete their blob there. SDK clients need `@laplace.live/login-sync` 1.3.0, which sends the key; in earlier versions `remove` fails there with `server_error`. Public servers are unchanged
+
+### Patch Changes
+
+- bd2af6f: stop trimming the password on `POST /get/:uuid`. PROTOCOL.md uses a password exactly as given, so a correct one that starts or ends with whitespace was refused there with `Invalid credentials` while it worked everywhere else. A caller that adds whitespace of its own, such as a trailing newline, is now refused there, as it already was on `/remove`
+
 ## 1.2.0
 
 ### Minor Changes
