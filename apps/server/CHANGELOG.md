@@ -1,5 +1,11 @@
 # laplace-login-sync-server
 
+## 1.4.0
+
+### Minor Changes
+
+- a73ec0b: publish the container image for amd64 only. To run the server on ARM, build the image there with `docker compose build` in `apps/server/`
+
 ## 1.3.0
 
 ### Minor Changes
